@@ -133,7 +133,11 @@ export default function PhotoboothStudio({
       }
 
       if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Kamera tidak disokong pada pelayar atau peranti ini.');
+        throw new Error(
+          language === 'ms'
+            ? 'Kamera tidak disokong pada pelayar atau peranti ini.'
+            : 'Camera is not supported on this browser or device.'
+        );
       }
 
       // 2. Request user media with ideal constraints, with progressive fallback
@@ -212,13 +216,15 @@ export default function PhotoboothStudio({
       const msg =
         err instanceof Error
           ? err.message
-          : 'Sila benarkan akses kamera untuk menggunakan photobooth.';
+          : language === 'ms'
+          ? 'Sila benarkan akses kamera untuk menggunakan photobooth.'
+          : 'Please allow camera access to use the photobooth.';
       setCameraError(msg);
       setIsCameraActive(false);
       setIsCameraReady(false);
       setIsCameraLoading(false);
     }
-  }, [facingMode]);
+  }, [facingMode, language]);
 
   // Cleanup Camera on unmount
   useEffect(() => {
@@ -339,12 +345,20 @@ export default function PhotoboothStudio({
     setPhotos([]);
     setActiveSlot(0);
 
-    const poses = [
-      'Pose 1: Senyuman Manis! ✨',
-      'Pose 2: Tanda Peace / Mini Heart! ✌️',
-      'Pose 3: Gaya Ceria / Lucu! 🤪',
-      'Pose 4: Gaya Akhir Paling Meletup! 🎉',
-    ];
+    const poses =
+      language === 'ms'
+        ? [
+            'Pose 1: Senyuman Manis! ✨',
+            'Pose 2: Tanda Peace / Mini Heart! ✌️',
+            'Pose 3: Gaya Ceria / Lucu! 🤪',
+            'Pose 4: Gaya Akhir Paling Meletup! 🎉',
+          ]
+        : [
+            'Pose 1: Big Sweet Smile! ✨',
+            'Pose 2: Peace Sign / Mini Heart! ✌️',
+            'Pose 3: Fun & Playful Pose! 🤪',
+            'Pose 4: Grand Finale Pose! 🎉',
+          ];
 
     let currentStep = 0;
 
@@ -361,7 +375,9 @@ export default function PhotoboothStudio({
       }
 
       setAutoShootStep(step + 1);
-      setAutoShootMessage(poses[step] || `Gaya Slot ${step + 1}`);
+      setAutoShootMessage(
+        poses[step] || (language === 'ms' ? `Gaya Slot ${step + 1}` : `Pose Slot ${step + 1}`)
+      );
 
       runCountdownAndCapture(step, () => {
         // Wait 2.2 seconds between shots so guests can change their pose
@@ -523,7 +539,7 @@ export default function PhotoboothStudio({
                 {t.photoboothTitle}
               </h2>
               <span className="px-2 py-0.5 rounded-full bg-champagne-100 text-champagne-800 text-[10px] font-bold uppercase tracking-wider">
-                6 Strips
+                {language === 'ms' ? '6 Koleksi' : '6 Strips'}
               </span>
             </div>
             <p className="text-xs text-warm-600">
@@ -658,7 +674,7 @@ export default function PhotoboothStudio({
                   <span>{autoShootMessage}</span>
                 </span>
                 <span className="text-champagne-300 font-mono text-[11px]">
-                  Shot {autoShootStep}/{slotCount}
+                  {language === 'ms' ? 'Gambar' : 'Shot'} {autoShootStep}/{slotCount}
                 </span>
               </div>
             )}
@@ -821,7 +837,7 @@ export default function PhotoboothStudio({
             <span className="text-xs font-bold uppercase tracking-wider text-warm-700 flex items-center gap-1.5">
               <span>{language === 'ms' ? 'Pratonton Strip' : 'Strip Preview'}</span>
               <span className="text-[10px] font-normal lowercase text-warm-400">
-                (live preview)
+                ({language === 'ms' ? 'pratonton langsung' : 'live preview'})
               </span>
             </span>
 
@@ -897,7 +913,7 @@ export default function PhotoboothStudio({
               type="button"
               onClick={() => setSavedStripModal(null)}
               className="absolute top-3.5 right-3.5 p-2 rounded-full bg-warm-100 hover:bg-warm-200 text-warm-600 transition"
-              title="Tutup"
+              title={language === 'ms' ? 'Tutup' : 'Close'}
             >
               <X className="w-4 h-4" />
             </button>

@@ -13,11 +13,8 @@ import {
   RefreshCw,
   Search,
   Filter,
-  Image as ImageIcon,
-  Volume2,
   Calendar,
   Sparkles,
-  ArrowUpDown,
   FolderOpen,
   ChevronLeft,
   ChevronRight,
@@ -34,6 +31,7 @@ import {
 import { getGoogleDriveFolderUrl } from '@/lib/googleDrive';
 import { EVENT_CONFIG } from '@/config/eventConfig';
 import { useEventExpiry, formatExpiryDate } from '@/lib/expiry';
+import { useLanguage, LanguageToggle } from '@/lib/i18n';
 
 interface AdminEntry {
   id: number;
@@ -47,6 +45,7 @@ interface AdminEntry {
 }
 
 export default function AdminDashboardPage() {
+  const { language } = useLanguage();
   const expiry = useEventExpiry();
   const [pin, setPin] = useState('');
   const [enteredPin, setEnteredPin] = useState('');
@@ -61,6 +60,32 @@ export default function AdminDashboardPage() {
   const [previewPhotos, setPreviewPhotos] = useState<string[]>([]);
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState<number>(0);
 
+  const fetchAdminEntries = useCallback(
+    async (currentPin: string) => {
+      setIsLoading(true);
+      setLoginError(null);
+      try {
+        const data = await getAllEntriesForAdmin(currentPin);
+        setEntries(data);
+        setIsAuthenticated(true);
+        sessionStorage.setItem('admin_guestbook_pin', currentPin);
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : language === 'ms'
+            ? 'PIN keselamatan tidak sah'
+            : 'Invalid security PIN';
+        setLoginError(msg);
+        setIsAuthenticated(false);
+        sessionStorage.removeItem('admin_guestbook_pin');
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [language]
+  );
+
   // Check sessionStorage for existing authenticated PIN
   useEffect(() => {
     const savedPin = sessionStorage.getItem('admin_guestbook_pin');
@@ -68,25 +93,7 @@ export default function AdminDashboardPage() {
       setPin(savedPin);
       fetchAdminEntries(savedPin);
     }
-  }, []);
-
-  const fetchAdminEntries = useCallback(async (currentPin: string) => {
-    setIsLoading(true);
-    setLoginError(null);
-    try {
-      const data = await getAllEntriesForAdmin(currentPin);
-      setEntries(data);
-      setIsAuthenticated(true);
-      sessionStorage.setItem('admin_guestbook_pin', currentPin);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'PIN keselamatan tidak sah';
-      setLoginError(msg);
-      setIsAuthenticated(false);
-      sessionStorage.removeItem('admin_guestbook_pin');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  }, [fetchAdminEntries]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,55 +110,86 @@ export default function AdminDashboardPage() {
     setEntries([]);
   };
 
+  const showFlashMessage = (msg: string) => {
+    setActionMessage(msg);
+    setTimeout(() => setActionMessage(null), 3500);
+  };
+
   const toggleApproval = async (id: number, currentStatus: number) => {
     try {
       const newStatus = currentStatus === 1 ? 0 : 1;
       const res = await updateEntryApproval(id, newStatus, pin);
       if (!res.success) {
-        throw new Error(res.error || 'Gagal mengemaskini status entri.');
+        throw new Error(
+          res.error ||
+            (language === 'ms'
+              ? 'Gagal mengemaskini status entri.'
+              : 'Failed to update entry status.')
+        );
       }
 
       setEntries((prev) =>
         prev.map((e) => (e.id === id ? { ...e, is_approved: newStatus } : e))
       );
-      showFlashMessage(`Entri #${id} kini ${newStatus === 1 ? 'Dipaparkan' : 'Disembunyikan'}`);
+      showFlashMessage(
+        language === 'ms'
+          ? `Entri #${id} kini ${newStatus === 1 ? 'Dipaparkan' : 'Disembunyikan'}`
+          : `Entry #${id} is now ${newStatus === 1 ? 'Approved' : 'Hidden'}`
+      );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Kemaskini gagal';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : language === 'ms'
+          ? 'Kemaskini gagal'
+          : 'Update failed';
       alert(msg);
     }
   };
 
   const handleDelete = async (id: number, name: string) => {
     const confirmDelete = window.confirm(
-      `Adakah anda pasti mahu memadamkan ucapan daripada "${name}" (#${id})?`
+      language === 'ms'
+        ? `Adakah anda pasti mahu memadamkan ucapan daripada "${name}" (#${id})?`
+        : `Are you sure you want to delete the wish from "${name}" (#${id})?`
     );
     if (!confirmDelete) return;
 
     try {
       const res = await deleteGuestEntry(id, pin);
       if (!res.success) {
-        throw new Error(res.error || 'Gagal memadamkan entri');
+        throw new Error(
+          res.error || (language === 'ms' ? 'Gagal memadamkan entri' : 'Failed to delete entry')
+        );
       }
 
       setEntries((prev) => prev.filter((e) => e.id !== id));
-      showFlashMessage(`Entri #${id} daripada "${name}" berjaya dipadam.`);
+      showFlashMessage(
+        language === 'ms'
+          ? `Entri #${id} daripada "${name}" berjaya dipadam.`
+          : `Entry #${id} from "${name}" has been deleted.`
+      );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Pemadaman gagal';
+      const msg =
+        err instanceof Error
+          ? err.message
+          : language === 'ms'
+          ? 'Pemadaman gagal'
+          : 'Deletion failed';
       alert(msg);
     }
   };
 
-  const showFlashMessage = (msg: string) => {
-    setActionMessage(msg);
-    setTimeout(() => setActionMessage(null), 3500);
-  };
-
   // Export functions (JSON & CSV)
   const exportAsJson = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(entries, null, 2));
+    const dataStr =
+      'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(entries, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `guestbook_backup_${new Date().toISOString().slice(0, 10)}.json`);
+    downloadAnchor.setAttribute(
+      'download',
+      `guestbook_backup_${new Date().toISOString().slice(0, 10)}.json`
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -174,10 +212,15 @@ export default function AdminDashboardPage() {
       `"${sanitizeCsvCell(e.created_at)}"`,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', encodeURI(csvContent));
-    downloadAnchor.setAttribute('download', `guestbook_entries_${new Date().toISOString().slice(0, 10)}.csv`);
+    downloadAnchor.setAttribute(
+      'download',
+      `guestbook_entries_${new Date().toISOString().slice(0, 10)}.csv`
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -207,16 +250,22 @@ export default function AdminDashboardPage() {
   if (!isAuthenticated) {
     return (
       <div className="w-full min-h-[100dvh] flex items-center justify-center max-w-md mx-auto px-4 py-16 sm:py-24 animate-fade-up">
-        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-8 border border-champagne-200/80 shadow-polaroid text-center w-full">
+        <div className="bg-white/90 backdrop-blur-md rounded-3xl p-8 border border-champagne-200/80 shadow-polaroid text-center w-full relative">
+          <div className="flex justify-end mb-2">
+            <LanguageToggle lightMode />
+          </div>
+
           <div className="w-16 h-16 rounded-full bg-champagne-100 mx-auto mb-4 flex items-center justify-center text-champagne-700 shadow-champagne">
             <Lock className="w-8 h-8" />
           </div>
 
           <h1 className="font-serif text-3xl font-bold text-warm-900 mb-1">
-            Host Moderation
+            {language === 'ms' ? 'Moderasi Tuan Rumah' : 'Host Moderation'}
           </h1>
           <p className="text-xs text-warm-600 mb-6">
-            Enter the event host PIN to moderate entries and export memories.
+            {language === 'ms'
+              ? 'Masukkan PIN keselamatan tuan rumah untuk mengurus ucapan dan memuat turun salinan memori.'
+              : 'Enter the event host PIN to moderate entries and export memories.'}
           </p>
 
           {loginError && (
@@ -234,7 +283,9 @@ export default function AdminDashboardPage() {
                 maxLength={16}
                 value={enteredPin}
                 onChange={(e) => setEnteredPin(e.target.value)}
-                placeholder="Enter Host Security PIN"
+                placeholder={
+                  language === 'ms' ? 'Masukkan PIN Keselamatan' : 'Enter Host Security PIN'
+                }
                 autoFocus
                 className="w-full text-center text-2xl font-mono tracking-widest px-4 py-3 rounded-2xl border border-warm-200 bg-warm-50/50 text-warm-900 placeholder-warm-400 focus:outline-none focus:ring-2 focus:ring-champagne-400 focus:bg-white transition"
               />
@@ -246,11 +297,15 @@ export default function AdminDashboardPage() {
               className="w-full py-3.5 px-6 rounded-2xl bg-champagne-600 hover:bg-champagne-700 text-white font-medium text-sm transition shadow-champagne active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isLoading ? (
-                <span>Verifying PIN...</span>
+                <span>
+                  {language === 'ms' ? 'Mengesahkan PIN...' : 'Verifying PIN...'}
+                </span>
               ) : (
                 <>
                   <Unlock className="w-4 h-4" />
-                  <span>Unlock Dashboard</span>
+                  <span>
+                    {language === 'ms' ? 'Buka Papan Pemuka' : 'Unlock Dashboard'}
+                  </span>
                 </>
               )}
             </button>
@@ -277,39 +332,47 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold flex items-center gap-1">
               <CheckCircle className="w-3 h-3 text-emerald-600" />
-              <span>Host Authenticated</span>
+              <span>
+                {language === 'ms' ? 'Tuan Rumah Disahkan' : 'Host Authenticated'}
+              </span>
             </span>
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-warm-900 mt-1">
-            Guestbook Moderation
+            {language === 'ms' ? 'Moderasi Buku Tetamu' : 'Guestbook Moderation'}
           </h1>
           <p className="text-xs sm:text-sm text-warm-600">
-            Review guest submissions, curate the live projector feed, and backup engagement celebration notes.
+            {language === 'ms'
+              ? 'Semak kiriman tetamu, urus paparan skrin Live Wall, dan simpan salinan memori majlis.'
+              : 'Review guest submissions, curate the live projector feed, and backup celebration notes.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <LanguageToggle lightMode />
+
           <button
             onClick={() => fetchAdminEntries(pin)}
             disabled={isLoading}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-warm-50 border border-warm-200 text-warm-700 text-xs font-medium transition shadow-sm"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-champagne-600' : ''}`} />
-            <span>Refresh</span>
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-champagne-600' : ''}`}
+            />
+            <span>{language === 'ms' ? 'Segar Semula' : 'Refresh'}</span>
           </button>
 
           {/* Export Dropdown / Buttons */}
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             {getGoogleDriveFolderUrl() && (
               <a
                 href={getGoogleDriveFolderUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-semibold transition shadow-sm"
-                title="Open Google Drive Folder"
+                title={language === 'ms' ? 'Buka Folder Google Drive' : 'Open Google Drive Folder'}
               >
                 <FolderOpen className="w-3.5 h-3.5 text-blue-600" />
-                <span>GDrive Folder</span>
+                <span>{language === 'ms' ? 'Folder GDrive' : 'GDrive Folder'}</span>
               </a>
             )}
             <button
@@ -317,14 +380,14 @@ export default function AdminDashboardPage() {
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-champagne-100/80 hover:bg-champagne-200/80 text-champagne-900 border border-champagne-300/80 text-xs font-medium transition shadow-sm"
             >
               <Download className="w-3.5 h-3.5 text-champagne-700" />
-              <span>Export CSV</span>
+              <span>{language === 'ms' ? 'Eksport CSV' : 'Export CSV'}</span>
             </button>
             <button
               onClick={exportAsJson}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-champagne-50 hover:bg-champagne-100 text-champagne-800 border border-champagne-200 text-xs font-medium transition shadow-sm"
             >
               <Download className="w-3.5 h-3.5 text-champagne-600" />
-              <span>JSON Backup</span>
+              <span>{language === 'ms' ? 'Sandaran JSON' : 'JSON Backup'}</span>
             </button>
           </div>
 
@@ -332,7 +395,7 @@ export default function AdminDashboardPage() {
             href="/"
             className="px-3 py-2 rounded-xl bg-white hover:bg-warm-50 border border-warm-200 text-warm-700 text-xs font-medium transition shadow-sm"
           >
-            ← Front Page
+            {language === 'ms' ? '← Laman Utama' : '← Front Page'}
           </Link>
           <Link
             href="/wall"
@@ -344,7 +407,7 @@ export default function AdminDashboardPage() {
             onClick={handleLogout}
             className="px-3.5 py-2 rounded-xl bg-warm-200/60 hover:bg-rose-100 text-warm-700 hover:text-rose-800 text-xs font-medium transition"
           >
-            Lock
+            {language === 'ms' ? 'Kunci' : 'Lock'}
           </button>
         </div>
       </div>
@@ -371,36 +434,76 @@ export default function AdminDashboardPage() {
               }`}
             />
             <div>
-              {expiry.stage === 'active' && (
-                <p className="font-medium">
-                  <span className="font-bold">Two-Stage Link Schedule:</span>{' '}
-                  Guest uploads open for{' '}
-                  <span className="font-bold text-champagne-900">
-                    {expiry.daysUntilUploadClose ?? 0}d
-                  </span>{' '}
-                  {expiry.uploadClosesAt && `(${formatExpiryDate(expiry.uploadClosesAt)})`} • Full
-                  gallery &amp; Live Wall active for{' '}
-                  <span className="font-bold text-champagne-900">
-                    {expiry.daysUntilFullExpiry ?? 0}d
-                  </span>{' '}
-                  {expiry.viewClosesAt && `(${formatExpiryDate(expiry.viewClosesAt)})`}.
-                </p>
-              )}
-              {expiry.stage === 'readonly' && (
-                <p className="font-medium">
-                  <span className="font-bold">Read-Only Archive Mode:</span> New guest uploads have
-                  closed. Public Live Wall remains viewable for{' '}
-                  <span className="font-bold">{expiry.daysUntilFullExpiry ?? 0} more days</span>{' '}
-                  {expiry.viewClosesAt && `(until ${formatExpiryDate(expiry.viewClosesAt)})`}.
-                </p>
-              )}
-              {expiry.stage === 'expired' && (
-                <p className="font-medium">
-                  <span className="font-bold">Public Gallery Expired:</span> Public guestbook &amp;
-                  Live Wall links are now closed. Download your CSV/JSON backup or open your Google
-                  Drive folder above anytime.
-                </p>
-              )}
+              {expiry.stage === 'active' &&
+                (language === 'ms' ? (
+                  <p className="font-medium">
+                    <span className="font-bold">Jadual Akses 2-Peringkat:</span> Muat naik tetamu
+                    dibuka selama{' '}
+                    <span className="font-bold text-champagne-900">
+                      {expiry.daysUntilUploadClose ?? 0} hari lagi
+                    </span>{' '}
+                    {expiry.uploadClosesAt &&
+                      `(${formatExpiryDate(expiry.uploadClosesAt, 'ms')})`}{' '}
+                    • Pautan galeri &amp; Live Wall aktif selama{' '}
+                    <span className="font-bold text-champagne-900">
+                      {expiry.daysUntilFullExpiry ?? 0} hari lagi
+                    </span>{' '}
+                    {expiry.viewClosesAt && `(${formatExpiryDate(expiry.viewClosesAt, 'ms')})`}.
+                  </p>
+                ) : (
+                  <p className="font-medium">
+                    <span className="font-bold">Two-Stage Link Schedule:</span> Guest uploads open
+                    for{' '}
+                    <span className="font-bold text-champagne-900">
+                      {expiry.daysUntilUploadClose ?? 0}d
+                    </span>{' '}
+                    {expiry.uploadClosesAt &&
+                      `(${formatExpiryDate(expiry.uploadClosesAt, 'en')})`}{' '}
+                    • Full gallery &amp; Live Wall active for{' '}
+                    <span className="font-bold text-champagne-900">
+                      {expiry.daysUntilFullExpiry ?? 0}d
+                    </span>{' '}
+                    {expiry.viewClosesAt && `(${formatExpiryDate(expiry.viewClosesAt, 'en')})`}.
+                  </p>
+                ))}
+              {expiry.stage === 'readonly' &&
+                (language === 'ms' ? (
+                  <p className="font-medium">
+                    <span className="font-bold">Mod Arkib Tayangan:</span> Muat naik baharu telah
+                    ditutup. Live Wall kekal boleh ditonton selama{' '}
+                    <span className="font-bold">
+                      {expiry.daysUntilFullExpiry ?? 0} hari lagi
+                    </span>{' '}
+                    {expiry.viewClosesAt &&
+                      `(sehingga ${formatExpiryDate(expiry.viewClosesAt, 'ms')})`}
+                    .
+                  </p>
+                ) : (
+                  <p className="font-medium">
+                    <span className="font-bold">Read-Only Archive Mode:</span> New guest uploads
+                    have closed. Public Live Wall remains viewable for{' '}
+                    <span className="font-bold">
+                      {expiry.daysUntilFullExpiry ?? 0} more days
+                    </span>{' '}
+                    {expiry.viewClosesAt &&
+                      `(until ${formatExpiryDate(expiry.viewClosesAt, 'en')})`}
+                    .
+                  </p>
+                ))}
+              {expiry.stage === 'expired' &&
+                (language === 'ms' ? (
+                  <p className="font-medium">
+                    <span className="font-bold">Pautan Galeri Awam Tamat:</span> Buku tetamu &amp;
+                    Live Wall awam kini ditutup. Muat turun sandaran CSV/JSON atau buka folder
+                    Google Drive anda di atas bila-bila masa.
+                  </p>
+                ) : (
+                  <p className="font-medium">
+                    <span className="font-bold">Public Gallery Expired:</span> Public guestbook
+                    &amp; Live Wall links are now closed. Download your CSV/JSON backup or open your
+                    Google Drive folder above anytime.
+                  </p>
+                ))}
             </div>
           </div>
           <span
@@ -413,9 +516,15 @@ export default function AdminDashboardPage() {
             }`}
           >
             {expiry.stage === 'expired'
-              ? 'Stage 2 • Expired'
+              ? language === 'ms'
+                ? 'Peringkat 2 • Tamat'
+                : 'Stage 2 • Expired'
               : expiry.stage === 'readonly'
-              ? 'Stage 1 • Read-Only'
+              ? language === 'ms'
+                ? 'Peringkat 1 • Tayangan'
+                : 'Stage 1 • Read-Only'
+              : language === 'ms'
+              ? 'Aktif • Dibuka'
               : 'Active • Open'}
           </span>
         </div>
@@ -425,7 +534,7 @@ export default function AdminDashboardPage() {
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 mb-8">
         <div className="bg-white/80 p-4 rounded-2xl border border-warm-200/80 shadow-soft">
           <span className="text-[11px] uppercase tracking-wider font-semibold text-warm-500">
-            Total Notes
+            {language === 'ms' ? 'Jumlah Ucapan' : 'Total Notes'}
           </span>
           <p className="font-serif text-2xl sm:text-3xl font-bold text-warm-900 mt-1">
             {totalCount}
@@ -434,7 +543,7 @@ export default function AdminDashboardPage() {
 
         <div className="bg-white/80 p-4 rounded-2xl border border-warm-200/80 shadow-soft">
           <span className="text-[11px] uppercase tracking-wider font-semibold text-emerald-600">
-            Live on Screen
+            {language === 'ms' ? 'Dipaparkan' : 'Live on Screen'}
           </span>
           <p className="font-serif text-2xl sm:text-3xl font-bold text-emerald-700 mt-1">
             {approvedCount}
@@ -443,7 +552,7 @@ export default function AdminDashboardPage() {
 
         <div className="bg-white/80 p-4 rounded-2xl border border-warm-200/80 shadow-soft">
           <span className="text-[11px] uppercase tracking-wider font-semibold text-warm-500">
-            Hidden / Flagged
+            {language === 'ms' ? 'Disembunyikan' : 'Hidden / Flagged'}
           </span>
           <p className="font-serif text-2xl sm:text-3xl font-bold text-warm-700 mt-1">
             {hiddenCount}
@@ -453,7 +562,7 @@ export default function AdminDashboardPage() {
         <div className="bg-white/80 p-4 rounded-2xl border border-warm-200/80 shadow-soft">
           <div className="flex items-center justify-between">
             <span className="text-[11px] uppercase tracking-wider font-semibold text-champagne-700">
-              Photo Uploads
+              {language === 'ms' ? 'Muat Naik Foto' : 'Photo Uploads'}
             </span>
             <span
               className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
@@ -462,7 +571,7 @@ export default function AdminDashboardPage() {
                   : 'bg-champagne-100 text-champagne-800'
               }`}
             >
-              Limit: {EVENT_CONFIG.photoUploadLimit || 500}
+              {language === 'ms' ? 'Had' : 'Limit'}: {EVENT_CONFIG.photoUploadLimit || 500}
             </span>
           </div>
           <p className="font-serif text-2xl sm:text-3xl font-bold text-champagne-800 mt-1 flex items-baseline gap-1">
@@ -479,14 +588,16 @@ export default function AdminDashboardPage() {
               className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200/80 text-[11px] font-semibold transition"
             >
               <FolderOpen className="w-3 h-3 text-blue-600" />
-              <span>Open GDrive Folder</span>
+              <span>
+                {language === 'ms' ? 'Buka Folder GDrive' : 'Open GDrive Folder'}
+              </span>
             </a>
           )}
         </div>
 
         <div className="bg-white/80 p-4 rounded-2xl border border-warm-200/80 shadow-soft col-span-2 sm:col-span-1">
           <span className="text-[11px] uppercase tracking-wider font-semibold text-rose-600">
-            Voice Wishes
+            {language === 'ms' ? 'Ucapan Suara' : 'Voice Wishes'}
           </span>
           <p className="font-serif text-2xl sm:text-3xl font-bold text-rose-700 mt-1">
             {audioCount}
@@ -503,7 +614,11 @@ export default function AdminDashboardPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name or message..."
+            placeholder={
+              language === 'ms'
+                ? 'Cari mengikut nama atau ucapan...'
+                : 'Search by name or message...'
+            }
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-warm-200 bg-warm-50/40 text-[16px] sm:text-xs text-warm-900 placeholder-warm-400 focus:outline-none focus:ring-2 focus:ring-champagne-400"
           />
         </div>
@@ -518,7 +633,7 @@ export default function AdminDashboardPage() {
                 : 'text-warm-600 hover:bg-warm-100'
             }`}
           >
-            All ({totalCount})
+            {language === 'ms' ? `Semua (${totalCount})` : `All (${totalCount})`}
           </button>
           <button
             onClick={() => setStatusFilter('approved')}
@@ -528,7 +643,9 @@ export default function AdminDashboardPage() {
                 : 'text-warm-600 hover:bg-warm-100'
             }`}
           >
-            Approved ({approvedCount})
+            {language === 'ms'
+              ? `Dipaparkan (${approvedCount})`
+              : `Approved (${approvedCount})`}
           </button>
           <button
             onClick={() => setStatusFilter('hidden')}
@@ -538,7 +655,7 @@ export default function AdminDashboardPage() {
                 : 'text-warm-600 hover:bg-warm-100'
             }`}
           >
-            Hidden ({hiddenCount})
+            {language === 'ms' ? `Disembunyikan (${hiddenCount})` : `Hidden (${hiddenCount})`}
           </button>
         </div>
       </div>
@@ -548,11 +665,15 @@ export default function AdminDashboardPage() {
         <div className="bg-white/80 rounded-3xl p-12 text-center border border-warm-200 shadow-soft">
           <Filter className="w-10 h-10 text-warm-300 mx-auto mb-3" />
           <h3 className="font-serif text-xl font-bold text-warm-800">
-            No entries found
+            {language === 'ms' ? 'Tiada entri ditemui' : 'No entries found'}
           </h3>
           <p className="text-xs text-warm-500 mt-1">
             {searchQuery
-              ? `No messages matched the search "${searchQuery}".`
+              ? language === 'ms'
+                ? `Tiada ucapan sepadan dengan carian "${searchQuery}".`
+                : `No messages matched the search "${searchQuery}".`
+              : language === 'ms'
+              ? 'Tiada entri di bawah penapis ini.'
               : 'There are no entries under this filter.'}
           </p>
         </div>
@@ -563,12 +684,22 @@ export default function AdminDashboardPage() {
               <thead className="bg-warm-100/60 text-warm-600 uppercase font-semibold border-b border-warm-200 tracking-wider">
                 <tr>
                   <th className="py-3.5 px-4 w-12 text-center">#</th>
-                  <th className="py-3.5 px-4">Guest</th>
-                  <th className="py-3.5 px-4 min-w-[200px]">Message</th>
-                  <th className="py-3.5 px-4 text-center">Photo</th>
-                  <th className="py-3.5 px-4 text-center">Audio</th>
+                  <th className="py-3.5 px-4">
+                    {language === 'ms' ? 'Tetamu' : 'Guest'}
+                  </th>
+                  <th className="py-3.5 px-4 min-w-[200px]">
+                    {language === 'ms' ? 'Ucapan' : 'Message'}
+                  </th>
+                  <th className="py-3.5 px-4 text-center">
+                    {language === 'ms' ? 'Foto' : 'Photo'}
+                  </th>
+                  <th className="py-3.5 px-4 text-center">
+                    {language === 'ms' ? 'Suara' : 'Audio'}
+                  </th>
                   <th className="py-3.5 px-4 text-center">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-4 text-right">
+                    {language === 'ms' ? 'Tindakan' : 'Actions'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-warm-100 text-warm-800">
@@ -591,7 +722,12 @@ export default function AdminDashboardPage() {
                       </div>
                       <div className="text-[10px] text-warm-400 flex items-center gap-1 mt-0.5">
                         <Calendar className="w-3 h-3" />
-                        <span>{new Date(entry.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
+                        <span>
+                          {new Date(entry.created_at).toLocaleString(
+                            language === 'ms' ? 'ms-MY' : 'en-GB',
+                            { dateStyle: 'short', timeStyle: 'short' }
+                          )}
+                        </span>
                       </div>
                     </td>
 
@@ -648,12 +784,12 @@ export default function AdminDashboardPage() {
                       {entry.is_approved === 1 ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-600" />
-                          <span>Approved</span>
+                          <span>{language === 'ms' ? 'Dipaparkan' : 'Approved'}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-warm-200 text-warm-700">
                           <EyeOff className="w-3 h-3 text-warm-500" />
-                          <span>Hidden</span>
+                          <span>{language === 'ms' ? 'Disembunyikan' : 'Hidden'}</span>
                         </span>
                       )}
                     </td>
@@ -664,7 +800,15 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => toggleApproval(entry.id, entry.is_approved)}
-                          title={entry.is_approved === 1 ? 'Hide from live wall' : 'Approve for live wall'}
+                          title={
+                            entry.is_approved === 1
+                              ? language === 'ms'
+                                ? 'Sembunyikan daripada Live Wall'
+                                : 'Hide from live wall'
+                              : language === 'ms'
+                              ? 'Paparkan di Live Wall'
+                              : 'Approve for live wall'
+                          }
                           className={`p-1.5 rounded-lg border transition ${
                             entry.is_approved === 1
                               ? 'text-warm-600 hover:text-warm-900 border-warm-200 hover:bg-warm-100'
@@ -681,7 +825,7 @@ export default function AdminDashboardPage() {
                         <button
                           type="button"
                           onClick={() => handleDelete(entry.id, entry.name)}
-                          title="Delete note"
+                          title={language === 'ms' ? 'Padam ucapan' : 'Delete note'}
                           className="p-1.5 rounded-lg text-warm-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition"
                         >
                           <Trash2 className="w-4 h-4" />

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Sparkles, Check, Wand2 } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 export interface PhotoFilter {
   id: 'original' | 'champagne' | 'noir' | 'rose';
@@ -99,14 +100,18 @@ export default function PhotoFilterSelector({
   onSelectFilter,
   disabled = false,
 }: PhotoFilterSelectorProps) {
+  const { language, t } = useLanguage();
+
   return (
     <div className="w-full flex flex-col gap-2.5 pt-2 animate-fade-in">
       <div className="flex items-center justify-between text-xs text-warm-700">
         <div className="flex items-center gap-1.5 font-medium">
           <Wand2 className="w-3.5 h-3.5 text-champagne-600" />
-          <span>Select Photo Filter (4 Styles)</span>
+          <span>{t.filterSelectTitle}</span>
         </div>
-        <span className="text-[11px] text-warm-500">Tap to preview</span>
+        <span className="text-[11px] text-warm-500">
+          {language === 'ms' ? 'Sentuh untuk pratonton' : 'Tap to preview'}
+        </span>
       </div>
 
       <div className="grid grid-cols-4 gap-2">
@@ -148,12 +153,26 @@ export default function PhotoFilterSelector({
               <span className={`text-[11px] font-medium leading-tight text-center ${
                 isSelected ? 'text-champagne-900 font-semibold' : 'text-warm-700'
               }`}>
-                {filter.shortLabel}
+                {filter.id === 'original' && language === 'ms' ? 'Asli' : filter.shortLabel}
               </span>
 
               {/* Tagline */}
               <span className="text-[9px] text-warm-400 text-center line-clamp-1 mt-0.5">
-                {filter.id === 'original' ? 'Natural' : filter.id === 'champagne' ? 'Golden' : filter.id === 'noir' ? 'B&W' : 'Blush'}
+                {filter.id === 'original'
+                  ? language === 'ms'
+                    ? 'Semula jadi'
+                    : 'Natural'
+                  : filter.id === 'champagne'
+                  ? language === 'ms'
+                    ? 'Keemasan'
+                    : 'Golden'
+                  : filter.id === 'noir'
+                  ? language === 'ms'
+                    ? 'Hitam Putih'
+                    : 'B&W'
+                  : language === 'ms'
+                  ? 'Merah Jambu'
+                  : 'Blush'}
               </span>
             </button>
           );

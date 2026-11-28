@@ -1382,7 +1382,11 @@ export default function SelfieCameraModal({
                       : 'bg-black/55 text-white/85 border-white/20 hover:bg-black/75'
                   }`}
                 >
-                  {frame.id === 'none' ? 'No Frame' : `${frame.code} • ${frame.name}`}
+                  {frame.id === 'none'
+                    ? language === 'ms'
+                      ? 'Tiada Bingkai'
+                      : 'No Frame'
+                    : `${frame.code} • ${frame.name}`}
                 </button>
               );
             })}
@@ -1534,7 +1538,7 @@ export default function SelfieCameraModal({
                     : 'text-white/85 hover:text-white'
                 }`}
               >
-                Photo
+                {language === 'ms' ? 'Foto' : 'Photo'}
               </button>
             </div>
 
@@ -1610,7 +1614,7 @@ export default function SelfieCameraModal({
               title={language === 'ms' ? 'Simpan ke telefon' : 'Save to phone'}
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Save</span>
+              <span>{language === 'ms' ? 'Simpan' : 'Save'}</span>
             </button>
 
             <button

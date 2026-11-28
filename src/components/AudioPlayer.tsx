@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
+import { useLanguage } from '@/lib/i18n';
 
 interface AudioPlayerProps {
   src: string;
@@ -10,7 +11,10 @@ interface AudioPlayerProps {
   compact?: boolean;
 }
 
-export default function AudioPlayer({ src, label = 'Listen to Voice Wish', className = '', compact = false }: AudioPlayerProps) {
+export default function AudioPlayer({ src, label, className = '', compact = false }: AudioPlayerProps) {
+  const { language } = useLanguage();
+  const resolvedLabel =
+    label || (language === 'ms' ? 'Dengar Ucapan Suara' : 'Listen to Voice Wish');
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -64,7 +68,9 @@ export default function AudioPlayer({ src, label = 'Listen to Voice Wish', class
         >
           {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
         </button>
-        <span className="text-xs text-warm-700 font-medium">Voice note</span>
+        <span className="text-xs text-warm-700 font-medium">
+          {language === 'ms' ? 'Nota suara' : 'Voice note'}
+        </span>
       </div>
     );
   }
@@ -99,10 +105,16 @@ export default function AudioPlayer({ src, label = 'Listen to Voice Wish', class
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-warm-900 flex items-center gap-1">
             <Volume2 className="w-3.5 h-3.5 text-champagne-600" />
-            {label}
+            {resolvedLabel}
           </span>
           <span className="text-[10px] text-warm-500 uppercase tracking-wider font-semibold">
-            {isPlaying ? 'Playing' : 'Audio Note'}
+            {isPlaying
+              ? language === 'ms'
+                ? 'Dimainkan'
+                : 'Playing'
+              : language === 'ms'
+              ? 'Nota Suara'
+              : 'Audio Note'}
           </span>
         </div>
         <div className="w-full bg-champagne-200/60 h-1.5 rounded-full overflow-hidden">

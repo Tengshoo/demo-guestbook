@@ -6,6 +6,7 @@ import { PHOTO_FILTERS } from '@/components/PhotoFilterSelector';
 import { Camera, Plus, RotateCcw, Sparkles } from 'lucide-react';
 import { EVENT_CONFIG } from '@/config/eventConfig';
 import { getAssetPath, resolveFontFamily } from '@/lib/assets';
+import { useLanguage } from '@/lib/i18n';
 
 interface PhotoboothStripViewProps {
   photos: string[];
@@ -40,6 +41,7 @@ export default function PhotoboothStripView({
   },
   compact = false,
 }: PhotoboothStripViewProps) {
+  const { language } = useLanguage();
   const currentTheme =
     PHOTOBOOTH_STRIP_THEMES.find((t) => t.id === themeId) || PHOTOBOOTH_STRIP_THEMES[0];
   const currentFilter = PHOTO_FILTERS.find((f) => f.id === filterId);
@@ -121,7 +123,7 @@ export default function PhotoboothStripView({
                           onClearSlot(index);
                         }}
                         className="p-1.5 rounded-full bg-white/95 text-rose-600 hover:bg-white shadow-md transition-transform duration-100 active:scale-90"
-                        title="Padam & Ambil Semula"
+                        title={language === 'ms' ? 'Padam & Ambil Semula' : 'Clear & Retake'}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -159,7 +161,13 @@ export default function PhotoboothStripView({
                     Slot {index + 1}
                   </span>
                   <span className="text-[7.5px] opacity-75 hidden sm:block">
-                    {isActive ? 'Kamera sedia' : 'Sentuh sini'}
+                    {isActive
+                      ? language === 'ms'
+                        ? 'Kamera sedia'
+                        : 'Camera ready'
+                      : language === 'ms'
+                      ? 'Sentuh sini'
+                      : 'Tap here'}
                   </span>
                 </div>
               )}

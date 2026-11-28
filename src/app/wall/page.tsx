@@ -30,6 +30,7 @@ import {
 import { EVENT_CONFIG } from '@/config/eventConfig';
 import { getAssetPath } from '@/lib/assets';
 import { generateQrCodeDataUrl } from '@/lib/qrcode';
+import { useLanguage, LanguageToggle } from '@/lib/i18n';
 
 interface GuestEntry {
   id: number;
@@ -60,6 +61,7 @@ function areEntriesUnchanged(prev: GuestEntry[], next: GuestEntry[]): boolean {
 }
 
 export default function WallModePage() {
+  const { language } = useLanguage();
   const [entries, setEntries] = useState<GuestEntry[]>([]);
   const [totalMemoriesCount, setTotalMemoriesCount] = useState<number>(0);
   const [visibleLimit, setVisibleLimit] = useState<number>(LIVE_WALL_PAGE_SIZE);
@@ -407,15 +409,17 @@ export default function WallModePage() {
       </div>
 
       {/* Top Header Bar */}
-      <header className="relative z-10 flex items-center justify-between gap-4 max-w-7xl mx-auto w-full pb-4">
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 max-w-7xl mx-auto w-full pb-4">
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            title="Back to Home"
+            title={language === 'ms' ? 'Kembali ke Laman Utama' : 'Back to Home'}
             className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-warm-900/80 hover:bg-champagne-600/90 border border-warm-700/80 hover:border-champagne-400 text-warm-200 hover:text-white text-xs font-medium transition shadow-md group"
           >
             <ArrowLeft className="w-4 h-4 text-champagne-300 group-hover:text-white group-hover:-translate-x-0.5 transition-transform" />
-            <span className="hidden sm:inline">Home</span>
+            <span className="hidden sm:inline">
+              {language === 'ms' ? 'Utama' : 'Home'}
+            </span>
           </Link>
 
           <div className="w-10 h-10 rounded-full bg-champagne-500/20 border border-champagne-400/40 flex items-center justify-center text-champagne-300 shadow-champagne">
@@ -423,20 +427,34 @@ export default function WallModePage() {
           </div>
           <div>
             <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-wide text-champagne-100 flex items-center gap-2">
-              <span>Celebration Moments</span>
+              <span>
+                {language === 'ms' ? 'Momen Indah Majlis' : 'Celebration Moments'}
+              </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
             </h1>
             <p className="text-xs text-warm-300/80 font-sans tracking-wider uppercase">
-              Live Event Guestbook • {displayedTotal} Memories Shared
+              {language === 'ms'
+                ? `Buku Tetamu Langsung • ${displayedTotal} Memori Dikongsi`
+                : `Live Event Guestbook • ${displayedTotal} Memories Shared`}
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 bg-warm-900/60 backdrop-blur-md p-1.5 rounded-full border border-warm-700/60 shadow-lg">
+          <LanguageToggle />
+
           <button
             onClick={() => setIsGridView(!isGridView)}
-            title={isGridView ? 'Switch to Spotlight Slideshow' : 'Switch to Gallery Grid'}
+            title={
+              isGridView
+                ? language === 'ms'
+                  ? 'Tukar ke Tayangan Slaid'
+                  : 'Switch to Spotlight Slideshow'
+                : language === 'ms'
+                ? 'Tukar ke Galeri Grid'
+                : 'Switch to Gallery Grid'
+            }
             className={`p-2 rounded-full transition ${
               isGridView ? 'bg-champagne-500 text-warm-950 font-bold' : 'text-warm-300 hover:text-white'
             }`}
@@ -446,16 +464,18 @@ export default function WallModePage() {
 
           <button
             onClick={() => setShowQrModal(true)}
-            title="Show QR Code for Guests"
+            title={language === 'ms' ? 'Papar Kod QR Tetamu' : 'Show QR Code for Guests'}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-champagne-200 bg-champagne-500/20 hover:bg-champagne-500/30 border border-champagne-500/40 transition"
           >
             <QrCode className="w-4 h-4 text-champagne-300" />
-            <span className="hidden sm:inline">Guest QR</span>
+            <span className="hidden sm:inline">
+              {language === 'ms' ? 'Kod QR' : 'Guest QR'}
+            </span>
           </button>
 
           <Link
             href="/photobooth"
-            title="Photobooth Studio"
+            title={language === 'ms' ? 'Studio Photobooth' : 'Photobooth Studio'}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-warm-200 bg-white/10 hover:bg-white/20 border border-white/20 transition"
           >
             <Camera className="w-4 h-4 text-champagne-300" />
@@ -464,7 +484,15 @@ export default function WallModePage() {
 
           <button
             onClick={toggleFullscreen}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+            title={
+              isFullscreen
+                ? language === 'ms'
+                  ? 'Keluar Skrin Penuh'
+                  : 'Exit Fullscreen'
+                : language === 'ms'
+                ? 'Skrin Penuh'
+                : 'Enter Fullscreen'
+            }
             className="p-2 text-warm-300 hover:text-white rounded-full transition"
           >
             {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
@@ -478,17 +506,23 @@ export default function WallModePage() {
           <div className="text-center p-10 bg-warm-900/50 backdrop-blur-md rounded-3xl border border-warm-800 max-w-lg shadow-2xl">
             <Sparkles className="w-12 h-12 text-champagne-400 mx-auto mb-4 animate-bounce" />
             <h2 className="font-serif text-3xl font-bold text-champagne-200 mb-2">
-              Waiting for the First Wish
+              {language === 'ms'
+                ? 'Menanti Ucapan Pertama'
+                : 'Waiting for the First Wish'}
             </h2>
             <p className="text-warm-300 text-sm mb-6">
-              Scan the QR code with your smartphone camera to be the very first guest on the big screen!
+              {language === 'ms'
+                ? 'Imbas kod QR menggunakan kamera telefon pintar anda untuk menjadi tetamu pertama di skrin utama!'
+                : 'Scan the QR code with your smartphone camera to be the very first guest on the big screen!'}
             </p>
             <button
               onClick={() => setShowQrModal(true)}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-champagne-500 hover:bg-champagne-600 text-warm-950 font-medium text-sm transition shadow-champagne"
             >
               <QrCode className="w-4 h-4" />
-              <span>Display Guest QR Code</span>
+              <span>
+                {language === 'ms' ? 'Papar Kod QR Tetamu' : 'Display Guest QR Code'}
+              </span>
             </button>
           </div>
         ) : isGridView ? (
@@ -515,7 +549,7 @@ export default function WallModePage() {
                           />
                           {entryPhotos.length > 1 && (
                             <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-semibold backdrop-blur-sm">
-                              +{entryPhotos.length - 1} photos
+                              +{entryPhotos.length - 1} {language === 'ms' ? 'foto' : 'photos'}
                             </span>
                           )}
                         </div>
@@ -557,7 +591,11 @@ export default function WallModePage() {
                   className="px-5 py-2.5 rounded-full bg-warm-900/85 hover:bg-champagne-600 border border-champagne-400/50 text-champagne-100 hover:text-white text-xs font-semibold transition shadow-md disabled:opacity-60"
                 >
                   {isLoadingMore
-                    ? 'Loading memories...'
+                    ? language === 'ms'
+                      ? 'Memuatkan memori...'
+                      : 'Loading memories...'
+                    : language === 'ms'
+                    ? `Muat Lagi Memori (${entries.length} daripada ${displayedTotal})`
                     : `Load More Memories (${entries.length} of ${displayedTotal})`}
                 </button>
               </div>
@@ -572,7 +610,9 @@ export default function WallModePage() {
             <div className="bg-gradient-to-b from-[#FFFDF9] to-[#FAF5EE] text-warm-900 rounded-3xl p-6 sm:p-10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)] border-4 border-[#F5EEDB] relative">
               <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-champagne-600 text-white text-[11px] font-sans font-semibold tracking-widest uppercase shadow-md flex items-center gap-1.5 border border-champagne-300">
                 <Sparkles className="w-3 h-3 text-champagne-200" />
-                <span>Memory #{activeEntry.id}</span>
+                <span>
+                  {language === 'ms' ? `Memori #${activeEntry.id}` : `Memory #${activeEntry.id}`}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center pt-2">
@@ -615,7 +655,9 @@ export default function WallModePage() {
 
                       <div className="pt-2 text-center">
                         <span className="font-serif italic text-xs text-warm-500">
-                          Captured at the celebration
+                          {language === 'ms'
+                            ? 'Dirakam sewaktu majlis'
+                            : 'Captured at the celebration'}
                         </span>
                       </div>
                     </div>
@@ -626,9 +668,11 @@ export default function WallModePage() {
                       <Heart className="w-8 h-8 text-rose-500 fill-rose-500/20" />
                     </div>
                     <span className="font-serif text-lg font-semibold text-warm-800">
-                      Celebration Toast
+                      {language === 'ms' ? 'Titipan Doa & Ucapan' : 'Celebration Toast'}
                     </span>
-                    <span className="text-xs text-warm-500 mt-1">Forever cherished</span>
+                    <span className="text-xs text-warm-500 mt-1">
+                      {language === 'ms' ? 'Terpahat selamanya' : 'Forever cherished'}
+                    </span>
                   </div>
                 )}
 
@@ -650,7 +694,11 @@ export default function WallModePage() {
                     <div className="pt-1">
                       <AudioPlayer
                         src={activeEntry.audio_url}
-                        label={`Voice wish from ${activeEntry.name}`}
+                        label={
+                          language === 'ms'
+                            ? `Ucapan suara daripada ${activeEntry.name}`
+                            : `Voice wish from ${activeEntry.name}`
+                        }
                       />
                     </div>
                   )}
@@ -658,7 +706,7 @@ export default function WallModePage() {
                   <div className="pt-4 border-t-2 border-warm-200/70 flex items-center justify-between gap-4">
                     <div>
                       <span className="text-xs uppercase tracking-widest text-warm-500 block">
-                        Warm wishes from
+                        {language === 'ms' ? 'Titipan ikhlas daripada' : 'Warm wishes from'}
                       </span>
                       <h3 className="font-serif text-2xl sm:text-3xl font-bold text-champagne-800 tracking-tight">
                         {activeEntry.name}
@@ -727,8 +775,14 @@ export default function WallModePage() {
               </button>
 
               <span className="ml-2 font-mono text-warm-400">
-                {currentIndex + 1} of {entries.length}
-                {displayedTotal > entries.length ? ` (${displayedTotal} total)` : ''}
+                {language === 'ms'
+                  ? `${currentIndex + 1} daripada ${entries.length}`
+                  : `${currentIndex + 1} of ${entries.length}`}
+                {displayedTotal > entries.length
+                  ? language === 'ms'
+                    ? ` (${displayedTotal} jumlah)`
+                    : ` (${displayedTotal} total)`
+                  : ''}
               </span>
 
               {displayedTotal > entries.length && (
@@ -738,7 +792,11 @@ export default function WallModePage() {
                   disabled={isLoadingMore}
                   className="ml-1 px-2.5 py-1 rounded-full bg-warm-900/80 hover:bg-champagne-600/80 border border-warm-700 text-[10px] text-champagne-200 hover:text-white transition"
                 >
-                  {isLoadingMore ? '...' : '+24 older'}
+                  {isLoadingMore
+                    ? '...'
+                    : language === 'ms'
+                    ? '+24 terdahulu'
+                    : '+24 older'}
                 </button>
               )}
             </div>
@@ -747,16 +805,16 @@ export default function WallModePage() {
           <div className="ml-auto flex items-center gap-2">
             <Link
               href="/"
-              title="Laman Utama"
-              aria-label="Laman Utama"
+              title={language === 'ms' ? 'Laman Utama' : 'Back to Home'}
+              aria-label={language === 'ms' ? 'Laman Utama' : 'Back to Home'}
               className="p-2 rounded-full bg-warm-900/70 hover:bg-warm-800 text-warm-300 hover:text-champagne-300 border border-warm-700/70 transition"
             >
               <Home className="w-4 h-4" />
             </Link>
             <Link
               href="/admin"
-              title="Admin Moderation"
-              aria-label="Admin Moderation"
+              title={language === 'ms' ? 'Moderasi Tuan Rumah' : 'Admin Moderation'}
+              aria-label={language === 'ms' ? 'Moderasi Tuan Rumah' : 'Admin Moderation'}
               className="p-2 rounded-full bg-warm-900/70 hover:bg-warm-800 text-warm-400 hover:text-warm-200 border border-warm-700/70 transition"
             >
               <Shield className="w-4 h-4" />
@@ -781,10 +839,12 @@ export default function WallModePage() {
             </div>
 
             <h3 className="font-serif text-2xl font-bold text-warm-900 mb-1">
-              Kongsikan Memori Anda!
+              {language === 'ms' ? 'Kongsikan Memori Anda!' : 'Share Your Memories!'}
             </h3>
             <p className="text-xs text-warm-600 mb-5">
-              Imbas kod QR menggunakan kamera telefon untuk membuka buku tetamu digital.
+              {language === 'ms'
+                ? 'Imbas kod QR menggunakan kamera telefon untuk membuka buku tetamu digital.'
+                : 'Scan this QR code with your phone camera to open the digital guestbook.'}
             </p>
 
             <div className="p-4 bg-white rounded-2xl shadow-inner border border-warm-200 inline-block mb-4">
@@ -804,7 +864,7 @@ export default function WallModePage() {
               onClick={() => setShowQrModal(false)}
               className="mt-5 w-full py-2.5 rounded-full bg-champagne-600 hover:bg-champagne-700 text-white font-medium text-xs transition"
             >
-              Close
+              {language === 'ms' ? 'Tutup' : 'Close'}
             </button>
           </div>
         </div>

@@ -16,8 +16,10 @@ import {
   Check,
 } from 'lucide-react';
 import { addQuickDemoEntry, resetDemoEntries } from '@/lib/supabase';
+import { useLanguage } from '@/lib/i18n';
 
 export default function DemoBar() {
+  const { language } = useLanguage();
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -32,21 +34,31 @@ export default function DemoBar() {
   const handleAddTest = () => {
     try {
       const added = addQuickDemoEntry();
-      showFeedback(`🎉 Toast added from "${added.name.replace(' (Live Test)', '')}"!`);
+      showFeedback(
+        language === 'ms'
+          ? `🎉 Ucapan ujian ditambah daripada "${added.name.replace(' (Live Test)', '')}"!`
+          : `🎉 Toast added from "${added.name.replace(' (Live Test)', '')}"!`
+      );
     } catch {
-      showFeedback('Added test toast!');
+      showFeedback(language === 'ms' ? 'Ucapan ujian ditambah!' : 'Added test toast!');
     }
   };
 
   const handleReset = () => {
-    if (confirm('Reset demo wishes and moderation statuses back to default?')) {
+    if (
+      confirm(
+        language === 'ms'
+          ? 'Set semula data ucapan demo kembali ke asal?'
+          : 'Reset demo wishes and moderation statuses back to default?'
+      )
+    ) {
       resetDemoEntries();
-      showFeedback('🔄 Demo data reset!');
+      showFeedback(language === 'ms' ? '🔄 Data demo diset semula!' : '🔄 Demo data reset!');
     }
   };
 
   const navItems = [
-    { href: '/', label: 'Guestbook', icon: Smartphone },
+    { href: '/', label: language === 'ms' ? 'Buku Tetamu' : 'Guestbook', icon: Smartphone },
     { href: '/photobooth', label: 'Photobooth', icon: Camera },
     { href: '/wall', label: 'Live Wall', icon: Tv },
     { href: '/admin', label: 'Admin', icon: ShieldCheck },
