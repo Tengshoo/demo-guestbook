@@ -22,12 +22,7 @@ import PhotoFilterSelector, {
   PHOTO_FILTERS,
   PhotoFilter,
 } from '@/components/PhotoFilterSelector';
-import PhotoFrameSelector, {
-  PHOTO_FRAMES,
-  PhotoFrameConfig,
-  LivePhotoFrameOverlay,
-  applyFilterAndFrameToCanvas,
-} from '@/components/PhotoFrameSelector';
+import { applyFilterAndFrameToCanvas } from '@/components/PhotoFrameSelector';
 import {
   submitGuestbookEntry,
   isPhotoUploadAllowed,
@@ -76,7 +71,6 @@ export default function GuestbookPage() {
   const [rawPhotos, setRawPhotos] = useState<string[]>([]);
   const [activePhotoIndex, setActivePhotoIndex] = useState<number>(0);
   const [selectedFilter, setSelectedFilter] = useState<PhotoFilter['id']>('original');
-  const [selectedFrame, setSelectedFrame] = useState<PhotoFrameConfig['id']>('none');
   const [voiceBase64, setVoiceBase64] = useState<string | null>(null);
   const [submitProgressText, setSubmitProgressText] = useState<string | null>(null);
   const [pendingDriveCount, setPendingDriveCount] = useState<number>(0);
@@ -161,7 +155,7 @@ export default function GuestbookPage() {
         setRawPhotos([pendingPhoto]);
         setActivePhotoIndex(0);
         setSelectedFilter('original');
-        setSelectedFrame('none');
+        
         setIsFormOpen(true);
         sessionStorage.removeItem('pending_guestbook_photo');
       }
@@ -193,7 +187,7 @@ export default function GuestbookPage() {
       return next;
     });
     setSelectedFilter('original');
-    setSelectedFrame('none');
+    
     setIsPhotoboothModalOpen(false);
     setIsFormOpen(true);
   };
@@ -214,7 +208,7 @@ export default function GuestbookPage() {
       return next;
     });
     setSelectedFilter('original');
-    setSelectedFrame('none');
+    
     setIsSelfieModalOpen(false);
     setIsFormOpen(true);
   };
@@ -332,7 +326,7 @@ export default function GuestbookPage() {
         if (hadNone) {
           setActivePhotoIndex(0);
           setSelectedFilter('original');
-          setSelectedFrame('none');
+          
         } else {
           setActivePhotoIndex(next.length - 1);
         }
@@ -346,7 +340,7 @@ export default function GuestbookPage() {
       const next = prev.filter((_, idx) => idx !== indexToRemove);
       if (next.length === 0) {
         setSelectedFilter('original');
-        setSelectedFrame('none');
+        
         setActivePhotoIndex(0);
       } else if (activePhotoIndex >= next.length) {
         setActivePhotoIndex(next.length - 1);
@@ -361,7 +355,7 @@ export default function GuestbookPage() {
     setRawPhotos([]);
     setActivePhotoIndex(0);
     setSelectedFilter('original');
-    setSelectedFrame('none');
+    
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
@@ -421,11 +415,14 @@ export default function GuestbookPage() {
                 : `Processing photo ${i + 1}/${rawPhotos.length}...`
             );
           }
-          const framedUrl = await applyFilterAndFrameToCanvas(
-            rawPhotos[i],
-            selectedFilter,
-            selectedFrame
-          );
+          const framedUrl =
+            selectedFilter === 'original'
+              ? rawPhotos[i]
+              : await applyFilterAndFrameToCanvas(
+                  rawPhotos[i],
+                  selectedFilter,
+                  'none'
+                );
           finalPhotoUrls.push(framedUrl);
         }
 
@@ -469,7 +466,7 @@ export default function GuestbookPage() {
     setRawPhotos([]);
     setActivePhotoIndex(0);
     setSelectedFilter('original');
-    setSelectedFrame('none');
+    
     setVoiceBase64(null);
     setErrorMsg(null);
     setIsSuccess(false);
@@ -482,9 +479,6 @@ export default function GuestbookPage() {
 
   const currentFilterConfig =
     PHOTO_FILTERS.find((f) => f.id === selectedFilter) || PHOTO_FILTERS[0];
-
-  const currentFrameConfig =
-    PHOTO_FRAMES.find((f) => f.id === selectedFrame) || PHOTO_FRAMES[0];
 
   return (
     <div className="relative w-full min-h-screen min-h-[100lvh] flex flex-col justify-between overflow-x-clip text-white select-none bg-[#120F0D]">
@@ -874,8 +868,7 @@ export default function GuestbookPage() {
                     <div className="flex flex-col gap-3">
                       {/* Main Active Photo Preview */}
                       <div className="relative group">
-                        <LivePhotoFrameOverlay frameId={selectedFrame}>
-                          <div className="relative overflow-hidden bg-warm-950/90 rounded-xl flex items-center justify-center">
+                        <div className="relative overflow-hidden bg-warm-950/90 rounded-xl flex items-center justify-center">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={activeRawPhoto}
@@ -926,12 +919,9 @@ export default function GuestbookPage() {
                               <span>
                                 {rawPhotos.length > 1 && `${activePhotoIndex + 1}/${rawPhotos.length} • `}
                                 {currentFilterConfig.name}
-                                {selectedFrame !== 'none' &&
-                                  ` • ${currentFrameConfig.shortLabel}`}
                               </span>
                             </div>
-                          </div>
-                        </LivePhotoFrameOverlay>
+                        </div>
                       </div>
 
                       {/* Horizontal Thumbnail Strip + Add More Photos Button */}
@@ -1001,12 +991,6 @@ export default function GuestbookPage() {
                         photoUrl={activeRawPhoto}
                         selectedFilter={selectedFilter}
                         onSelectFilter={(fid) => setSelectedFilter(fid)}
-                      />
-
-                      {/* Aesthetic & Cute Frames Picker */}
-                      <PhotoFrameSelector
-                        selectedFrame={selectedFrame}
-                        onSelectFrame={(fId) => setSelectedFrame(fId)}
                       />
                     </div>
                   ) : !photoLimitStatus.allowed ? (
