@@ -21,6 +21,7 @@ import {
   FolderOpen,
   ChevronLeft,
   ChevronRight,
+  Clock,
 } from 'lucide-react';
 import AudioPlayer from '@/components/AudioPlayer';
 import Link from 'next/link';
@@ -32,6 +33,7 @@ import {
 } from '@/lib/supabase';
 import { getGoogleDriveFolderUrl } from '@/lib/googleDrive';
 import { EVENT_CONFIG } from '@/config/eventConfig';
+import { useEventExpiry, formatExpiryDate } from '@/lib/expiry';
 
 interface AdminEntry {
   id: number;
@@ -45,6 +47,7 @@ interface AdminEntry {
 }
 
 export default function AdminDashboardPage() {
+  const expiry = useEventExpiry();
   const [pin, setPin] = useState('');
   const [enteredPin, setEnteredPin] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -259,7 +262,7 @@ export default function AdminDashboardPage() {
 
   // Authenticated Dashboard View
   return (
-    <div className="w-full min-h-[100dvh] max-w-7xl mx-auto px-4 py-8 sm:py-10 pt-4 sm:pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] animate-fade-in">
+    <div className="w-full min-h-[100dvh] max-w-7xl mx-auto px-4 py-8 sm:py-10 pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))] animate-fade-in">
       {/* Toast Notification */}
       {actionMessage && (
         <div className="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-2xl bg-warm-900 text-white text-xs font-medium shadow-2xl flex items-center gap-2 animate-fade-up">
@@ -345,6 +348,78 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* Two-Stage Link Expiry Countdown Banner */}
+      {expiry.enabled && (
+        <div
+          className={`mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs ${
+            expiry.stage === 'expired'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : expiry.stage === 'readonly'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-champagne-50/90 border-champagne-200 text-warm-800'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-2.5">
+            <Clock
+              className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${
+                expiry.stage === 'expired'
+                  ? 'text-rose-600'
+                  : expiry.stage === 'readonly'
+                  ? 'text-amber-600'
+                  : 'text-champagne-700'
+              }`}
+            />
+            <div>
+              {expiry.stage === 'active' && (
+                <p className="font-medium">
+                  <span className="font-bold">Two-Stage Link Schedule:</span>{' '}
+                  Guest uploads open for{' '}
+                  <span className="font-bold text-champagne-900">
+                    {expiry.daysUntilUploadClose ?? 0}d
+                  </span>{' '}
+                  {expiry.uploadClosesAt && `(${formatExpiryDate(expiry.uploadClosesAt)})`} • Full
+                  gallery &amp; Live Wall active for{' '}
+                  <span className="font-bold text-champagne-900">
+                    {expiry.daysUntilFullExpiry ?? 0}d
+                  </span>{' '}
+                  {expiry.viewClosesAt && `(${formatExpiryDate(expiry.viewClosesAt)})`}.
+                </p>
+              )}
+              {expiry.stage === 'readonly' && (
+                <p className="font-medium">
+                  <span className="font-bold">Read-Only Archive Mode:</span> New guest uploads have
+                  closed. Public Live Wall remains viewable for{' '}
+                  <span className="font-bold">{expiry.daysUntilFullExpiry ?? 0} more days</span>{' '}
+                  {expiry.viewClosesAt && `(until ${formatExpiryDate(expiry.viewClosesAt)})`}.
+                </p>
+              )}
+              {expiry.stage === 'expired' && (
+                <p className="font-medium">
+                  <span className="font-bold">Public Gallery Expired:</span> Public guestbook &amp;
+                  Live Wall links are now closed. Download your CSV/JSON backup or open your Google
+                  Drive folder above anytime.
+                </p>
+              )}
+            </div>
+          </div>
+          <span
+            className={`self-start sm:self-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+              expiry.stage === 'expired'
+                ? 'bg-rose-200/70 text-rose-900'
+                : expiry.stage === 'readonly'
+                ? 'bg-amber-200/70 text-amber-900'
+                : 'bg-emerald-100 text-emerald-800'
+            }`}
+          >
+            {expiry.stage === 'expired'
+              ? 'Stage 2 • Expired'
+              : expiry.stage === 'readonly'
+              ? 'Stage 1 • Read-Only'
+              : 'Active • Open'}
+          </span>
+        </div>
+      )}
 
       {/* Metric Cards Overview */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5 mb-8">

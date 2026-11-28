@@ -96,12 +96,36 @@ drop policy if exists "Allow select approved entries" on public.entries;
 drop policy if exists "Allow insert valid entries" on public.entries;
 
 -- 5. Create Hardened RLS Policies for public.entries
--- Public clients can ONLY read approved entries (is_approved = 1)
+-- Public clients can ONLY read approved entries (is_approved = 1) for non-expired events
+create or replace function public.is_event_view_active(p_event_id text)
+returns boolean
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+declare
+  v_expires_at timestamp with time zone;
+begin
+  select expires_at into v_expires_at
+  from public.event_admins
+  where event_id = coalesce(nullif(trim(p_event_id), ''), 'default');
+
+  if v_expires_at is not null and now() > v_expires_at then
+    return false;
+  end if;
+
+  return true;
+end;
+$$;
+
+grant execute on function public.is_event_view_active(text) to anon, authenticated;
+
 create policy "Allow select approved entries"
   on public.entries
   for select
   to anon, authenticated
-  using (is_approved = 1);
+  using (is_approved = 1 and public.is_event_view_active(event_id));
 
 -- Public clients can insert valid guestbook entries
 create policy "Allow insert valid entries"
@@ -140,8 +164,14 @@ create policy "Allow insert valid entries"
 create table if not exists public.event_admins (
   event_id text primary key,
   admin_pin text not null,
+  upload_closes_at timestamp with time zone,
+  expires_at timestamp with time zone,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Safe migration if public.event_admins already exists
+alter table public.event_admins add column if not exists upload_closes_at timestamp with time zone;
+alter table public.event_admins add column if not exists expires_at timestamp with time zone;
 
 alter table public.event_admins enable row level security;
 revoke all on table public.event_admins from anon, authenticated;
@@ -254,14 +284,39 @@ begin
 end;
 $$;
 
+-- RPC 4: Return tamper-proof server clock & optional remote expiry overrides (never exposes admin_pin)
+create or replace function public.get_event_expiry_status(p_event_id text)
+returns table (
+  server_now timestamp with time zone,
+  upload_closes_at timestamp with time zone,
+  expires_at timestamp with time zone
+)
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  return query
+  select
+    now() as server_now,
+    ea.upload_closes_at,
+    ea.expires_at
+  from (select 1) as dummy
+  left join public.event_admins ea
+    on ea.event_id = coalesce(nullif(trim(p_event_id), ''), 'default');
+end;
+$$;
+
 revoke all on function public.verify_event_admin_pin(text, text) from public;
 grant execute on function public.verify_event_admin_pin(text, text) to anon, authenticated;
 grant execute on function public.admin_get_entries(text, text) to anon, authenticated;
 grant execute on function public.admin_update_entry_approval(text, bigint, smallint, text) to anon, authenticated;
 grant execute on function public.admin_delete_entry(text, bigint, text) to anon, authenticated;
+grant execute on function public.get_event_expiry_status(text) to anon, authenticated;
 
 -- =========================================================================
--- 7. SERVER-SIDE ANTI-SPAM & PHOTO UPLOAD LIMIT TRIGGER
+-- 7. SERVER-SIDE ANTI-SPAM, EXPIRY & PHOTO UPLOAD LIMIT TRIGGER
 -- =========================================================================
 create or replace function public.enforce_entry_limits()
 returns trigger
@@ -272,7 +327,20 @@ as $$
 declare
   v_recent_duplicate integer;
   v_photo_count integer;
+  v_upload_closes_at timestamp with time zone;
+  v_expires_at timestamp with time zone;
 begin
+  -- Enforce optional server-side Stage 1 / Stage 2 expiry from public.event_admins
+  select ea.upload_closes_at, ea.expires_at
+  into v_upload_closes_at, v_expires_at
+  from public.event_admins ea
+  where ea.event_id = coalesce(nullif(trim(new.event_id), ''), 'default');
+
+  if (v_expires_at is not null and now() > v_expires_at)
+     or (v_upload_closes_at is not null and now() > v_upload_closes_at) then
+    raise exception 'Tempoh penghantaran ucapan untuk acara ini telah tamat.';
+  end if;
+
   -- Prevent rapid duplicate submissions (same event, name, and message within 15 seconds)
   select count(*) into v_recent_duplicate
   from public.entries
@@ -306,3 +374,25 @@ create trigger trg_enforce_entry_limits
   before insert on public.entries
   for each row
   execute function public.enforce_entry_limits();
+
+-- =========================================================================
+-- 8. AUTOMATIC 60-DAY DATABASE CLEANUP (FREE TIER STORAGE SAVER)
+-- =========================================================================
+-- High-res photos are backed up to Google Drive, so old Base64 rows can be
+-- purged automatically after 60 days.
+-- To enable automatic nightly cleanup:
+--   1. In Supabase Dashboard -> Database -> Extensions -> enable "pg_cron"
+--   2. Re-run this script (the block below safely schedules the job once pg_cron is active)
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule(
+      'purge-expired-guestbook-entries',
+      '0 3 * * *',
+      $job$
+        delete from public.entries
+        where created_at < now() - interval '60 days';
+      $job$
+    );
+  end if;
+end $$;

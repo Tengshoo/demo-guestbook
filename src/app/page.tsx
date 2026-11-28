@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Clock,
 } from 'lucide-react';
 import Link from 'next/link';
 import PhotoFilterSelector, {
@@ -39,6 +40,7 @@ import {
 import { getAssetPath, encodeCanvasToOptimizedDataUrl } from '@/lib/assets';
 import { useLanguage, LanguageToggle } from '@/lib/i18n';
 import { EVENT_CONFIG } from '@/config/eventConfig';
+import { useEventExpiry, formatExpiryDate } from '@/lib/expiry';
 
 const VoiceRecorder = dynamic(() => import('@/components/VoiceRecorder'), {
   ssr: false,
@@ -54,6 +56,7 @@ const SelfieCameraModal = dynamic(
 
 export default function GuestbookPage() {
   const { language, t } = useLanguage();
+  const expiry = useEventExpiry();
 
   // Event details matching the demo
   const eventDetails = {
@@ -151,6 +154,7 @@ export default function GuestbookPage() {
 
   // Check for pending photobooth strip from /photobooth route or query param
   useEffect(() => {
+    if (!expiry.isUploadAllowed) return;
     try {
       const pendingPhoto = sessionStorage.getItem('pending_guestbook_photo');
       if (pendingPhoto) {
@@ -171,7 +175,7 @@ export default function GuestbookPage() {
     } catch {
       // ignore
     }
-  }, []);
+  }, [expiry.isUploadAllowed]);
 
   const handlePhotoboothComplete = (stripDataUrl: string) => {
     if (!photoLimitStatus.allowed) {
@@ -575,67 +579,102 @@ export default function GuestbookPage() {
         </p>
 
         {/* 4. Guest Entry Box */}
-        <div className="w-full bg-black/60 sm:bg-black/40 backdrop-blur-sm sm:backdrop-blur-md p-5 sm:p-6 rounded-3xl border border-white/20 shadow-2xl flex flex-col gap-3.5 gpu-layer">
-          <div className="flex flex-col gap-1.5 text-left">
-            <label
-              htmlFor="guest-name-cover"
-              className="text-xs uppercase font-semibold tracking-wider text-champagne-300"
-            >
-              {t.yourName}
-            </label>
-            <input
-              id="guest-name-cover"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.enterNamePlaceholder}
-              className="w-full px-4 py-3.5 rounded-2xl border border-white/25 bg-white/10 text-white placeholder-white/50 text-center text-[16px] sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-champagne-400 focus:bg-black/40 transition-colors"
-            />
-          </div>
-
-          {/* Primary Action Button: Share Wishes */}
-          <button
-            type="button"
-            onClick={openFormWithName}
-            className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-champagne-500 via-champagne-400 to-champagne-500 hover:from-champagne-600 hover:to-champagne-500 text-warm-950 font-bold text-sm tracking-wide shadow-champagne transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-2 gpu-layer"
-          >
-            <Camera className="w-4 h-4 fill-warm-950" />
-            <span>{t.shareMomentBtn}</span>
-          </button>
-
-          {/* Live Selfie Camera (Kisandah-Style 9:16 Frames) & Photobooth Actions */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsSelfieModalOpen(true)}
-              className="py-3.5 px-3 rounded-2xl bg-white/12 hover:bg-white/20 border border-champagne-300/40 text-white font-bold text-xs tracking-wide shadow-lg transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 backdrop-blur-xs sm:backdrop-blur-sm gpu-layer"
-            >
-              <Camera className="w-4 h-4 text-champagne-300 shrink-0" />
-              <span className="truncate">
-                {language === 'ms' ? 'Kamera Selfie' : 'Selfie Camera'}
+        {!expiry.isUploadAllowed ? (
+          <div className="w-full bg-black/65 sm:bg-black/50 backdrop-blur-sm sm:backdrop-blur-md p-5 sm:p-6 rounded-3xl border border-champagne-300/30 shadow-2xl flex flex-col items-center gap-3.5 gpu-layer">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-champagne-500/20 border border-champagne-400/40 text-champagne-200 text-[11px] font-semibold uppercase tracking-wider">
+              <Clock className="w-3.5 h-3.5 text-champagne-300" />
+              <span>
+                {language === 'ms'
+                  ? 'Penghantaran Ditutup • Mod Tayangan'
+                  : 'Submissions Closed • Read-Only Archive'}
               </span>
-            </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-warm-200/90 leading-relaxed">
+              {language === 'ms'
+                ? `Tempoh penghantaran ucapan & foto baharu telah tamat. Anda masih boleh menonton semua momen indah di Live Wall${
+                    expiry.viewClosesAt
+                      ? ` sehingga ${formatExpiryDate(expiry.viewClosesAt, 'ms')}`
+                      : ''
+                  }.`
+                : `New photo and wish submissions have closed, but all shared memories remain open for viewing on the Live Wall${
+                    expiry.viewClosesAt
+                      ? ` until ${formatExpiryDate(expiry.viewClosesAt, 'en')}`
+                      : ''
+                  }.`}
+            </p>
 
             <Link
-              href="/photobooth"
-              className="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-champagne-800/80 via-warm-900/90 to-amber-900/80 hover:from-champagne-800 hover:to-amber-900 border border-champagne-400/40 text-white font-bold text-xs tracking-wide shadow-lg transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 group backdrop-blur-xs sm:backdrop-blur-sm gpu-layer"
+              href="/wall"
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-champagne-500 via-champagne-400 to-champagne-500 hover:from-champagne-600 hover:to-champagne-500 text-warm-950 font-bold text-sm tracking-wide shadow-champagne transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-2"
             >
-              <Sparkles className="w-4 h-4 text-champagne-300 group-hover:rotate-12 transition-transform duration-200 shrink-0" />
-              <span className="truncate">
-                {language === 'ms' ? 'Photobooth' : 'Photobooth'}
-              </span>
+              <Tv className="w-4 h-4" />
+              <span>{t.liveWallBtn}</span>
             </Link>
           </div>
+        ) : (
+          <div className="w-full bg-black/60 sm:bg-black/40 backdrop-blur-sm sm:backdrop-blur-md p-5 sm:p-6 rounded-3xl border border-white/20 shadow-2xl flex flex-col gap-3.5 gpu-layer">
+            <div className="flex flex-col gap-1.5 text-left">
+              <label
+                htmlFor="guest-name-cover"
+                className="text-xs uppercase font-semibold tracking-wider text-champagne-300"
+              >
+                {t.yourName}
+              </label>
+              <input
+                id="guest-name-cover"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t.enterNamePlaceholder}
+                className="w-full px-4 py-3.5 rounded-2xl border border-white/25 bg-white/10 text-white placeholder-white/50 text-center text-[16px] sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-champagne-400 focus:bg-black/40 transition-colors"
+              />
+            </div>
 
-          {/* Secondary Action: Live Wall */}
-          <Link
-            href="/wall"
-            className="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2"
-          >
-            <Tv className="w-3.5 h-3.5 text-champagne-300" />
-            <span>{t.liveWallBtn}</span>
-          </Link>
-        </div>
+            {/* Primary Action Button: Share Wishes */}
+            <button
+              type="button"
+              onClick={openFormWithName}
+              className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-champagne-500 via-champagne-400 to-champagne-500 hover:from-champagne-600 hover:to-champagne-500 text-warm-950 font-bold text-sm tracking-wide shadow-champagne transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-2 gpu-layer"
+            >
+              <Camera className="w-4 h-4 fill-warm-950" />
+              <span>{t.shareMomentBtn}</span>
+            </button>
+
+            {/* Live Selfie Camera (Kisandah-Style 9:16 Frames) & Photobooth Actions */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsSelfieModalOpen(true)}
+                className="py-3.5 px-3 rounded-2xl bg-white/12 hover:bg-white/20 border border-champagne-300/40 text-white font-bold text-xs tracking-wide shadow-lg transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 backdrop-blur-xs sm:backdrop-blur-sm gpu-layer"
+              >
+                <Camera className="w-4 h-4 text-champagne-300 shrink-0" />
+                <span className="truncate">
+                  {language === 'ms' ? 'Kamera Selfie' : 'Selfie Camera'}
+                </span>
+              </button>
+
+              <Link
+                href="/photobooth"
+                className="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-champagne-800/80 via-warm-900/90 to-amber-900/80 hover:from-champagne-800 hover:to-amber-900 border border-champagne-400/40 text-white font-bold text-xs tracking-wide shadow-lg transition-transform duration-150 active:scale-[0.98] flex items-center justify-center gap-1.5 group backdrop-blur-xs sm:backdrop-blur-sm gpu-layer"
+              >
+                <Sparkles className="w-4 h-4 text-champagne-300 group-hover:rotate-12 transition-transform duration-200 shrink-0" />
+                <span className="truncate">
+                  {language === 'ms' ? 'Photobooth' : 'Photobooth'}
+                </span>
+              </Link>
+            </div>
+
+            {/* Secondary Action: Live Wall */}
+            <Link
+              href="/wall"
+              className="w-full py-3 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-medium text-xs transition-colors flex items-center justify-center gap-2"
+            >
+              <Tv className="w-3.5 h-3.5 text-champagne-300" />
+              <span>{t.liveWallBtn}</span>
+            </Link>
+          </div>
+        )}
       </main>
 
       {/* Footer */}

@@ -90,4 +90,12 @@ export const EVENT_CONFIG = {
 
   // 12. Demo Showcase Mode Flag
   isDemoMode: true,
+
+  // 13. Two-Stage Event Link Expiry (Disabled by default for permanent public demo showcase)
+  expiry: {
+    enabled: false,
+    eventDateISO: '2026-11-28',
+    uploadOpenDays: 30,
+    viewOpenDays: 60,
+  },
 };
